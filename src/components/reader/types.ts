@@ -15,6 +15,7 @@ export interface ReaderSettings {
 export interface ReaderLanguageOption {
     code: string;
     label: string;
+    drift?: number;
 }
 
 export interface ReaderChapterLink {

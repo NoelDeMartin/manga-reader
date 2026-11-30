@@ -45,10 +45,11 @@ export default class Chapter extends Model {
         };
     }
 
-    public async createTranslation(language: string): Promise<Chapter> {
+    public async createTranslation(language: string, drift: number = 0): Promise<Chapter> {
         return this.relatedTranslations.create({
             number: this.number,
             language,
+            drift,
         });
     }
 

@@ -123,6 +123,38 @@
                     </button>
                 </div>
             </fieldset>
+
+            <fieldset v-if="canEditDrift" class="flex flex-col gap-1.5">
+                <legend :class="['text-xs font-medium', theme === 'dark' ? 'text-neutral-400' : 'text-neutral-500']">
+                    {{ $t('reader.drift.label') }}
+                </legend>
+                <div
+                    :class="[
+                        'grid grid-cols-3 items-center gap-1 rounded-lg p-1',
+                        theme === 'dark' ? 'bg-white/5' : 'bg-neutral-100',
+                    ]"
+                >
+                    <button
+                        type="button"
+                        :aria-label="$t('reader.drift.decrease')"
+                        :class="segmentButtonClass(false)"
+                        @click="$emit('update:drift', drift - 1)"
+                    >
+                        <i-lucide-minus class="size-4" />
+                    </button>
+                    <span class="text-center font-mono text-xs font-semibold tabular-nums">
+                        {{ drift > 0 ? `+${drift}` : drift }}
+                    </span>
+                    <button
+                        type="button"
+                        :aria-label="$t('reader.drift.increase')"
+                        :class="segmentButtonClass(false)"
+                        @click="$emit('update:drift', drift + 1)"
+                    >
+                        <i-lucide-plus class="size-4" />
+                    </button>
+                </div>
+            </fieldset>
         </div>
 
         <p
@@ -151,12 +183,21 @@ import IconSun from '~icons/lucide/sun';
 
 import type { PageFit, ReaderSettings, ReaderTheme, ReadingDirection, ReadingMode } from './types';
 
-const props = defineProps<{
-    settings: ReaderSettings;
-}>();
+const props = withDefaults(
+    defineProps<{
+        settings: ReaderSettings;
+        drift?: number;
+        canEditDrift?: boolean;
+    }>(),
+    {
+        drift: 0,
+        canEditDrift: false,
+    },
+);
 
 const emit = defineEmits<{
     'update:settings': [settings: ReaderSettings];
+    'update:drift': [drift: number];
     close: [];
 }>();
 

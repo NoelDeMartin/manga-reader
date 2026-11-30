@@ -6,10 +6,13 @@
         :pages="pages"
         :languages="languageOptions"
         :active-language="activeChapter.language"
+        :drift="activeChapter.drift"
+        :can-edit-drift="activeChapter !== chapter"
         :uploading="uploading"
         :previous-chapter="previousChapter"
         :next-chapter="nextChapter"
         @switch-language="switchLanguage"
+        @update:drift="updateDrift"
         @upload="uploadPages"
     />
 </template>
@@ -37,6 +40,7 @@ const languageOptions = computed<ReaderLanguageOption[]>(() =>
     availableLanguages.value.map((item) => ({
         code: item.language,
         label: renderLanguage(item.language),
+        drift: item.drift,
     })),
 );
 
@@ -103,6 +107,10 @@ async function switchLanguage(language: string) {
         params: route.params,
         query: target === chapter ? query : { ...query, language: target.language },
     });
+}
+
+async function updateDrift(drift: number) {
+    await activeChapter.value.update({ drift });
 }
 
 async function uploadPages(files: File[]) {

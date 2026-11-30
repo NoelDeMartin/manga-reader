@@ -8,6 +8,7 @@ series:
 
 chapters:
     create: Create
+    drift: Drift
     language: Language
     number: Chapter number
     noChapters: No chapters yet.
@@ -54,4 +55,8 @@ reader:
         label: Background
         dark: Dark
         light: Light
+    drift:
+        label: Page drift
+        increase: Increase page drift
+        decrease: Decrease page drift
     shortcuts: '← → Turn page · Space Next · H Hide UI · F Fullscreen'

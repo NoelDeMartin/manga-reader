@@ -9,6 +9,7 @@ export default defineSchema({
     fields: {
         number: z.string().rdfProperty('issueNumber'),
         language: z.string().rdfProperty('inLanguage').default('en'),
+        drift: z.number().int().rdfProperty('pageStart').default(0),
         externalUrls: z.array(z.url()).default([]).rdfProperty('sameAs'),
     },
     relations: {

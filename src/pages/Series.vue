@@ -13,6 +13,14 @@
                 :options="LANGUAGES"
                 :render-option="renderLanguage"
             />
+            <Input
+                v-if="existingChapter"
+                name="drift"
+                type="number"
+                :placeholder="$t('chapters.drift')"
+                :aria-label="$t('chapters.drift')"
+                class="w-24"
+            />
             <Button submit :disabled="creating" :loading="creating">
                 {{ $t('chapters.create') }}
             </Button>
@@ -35,6 +43,9 @@
                         class="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
                     >
                         {{ renderLanguage(translation.language) }}
+                        <span v-if="translation.drift !== 0" class="ml-0.5 opacity-75">
+                            ({{ translation.drift > 0 ? `+${translation.drift}` : translation.drift }})
+                        </span>
                     </Link>
                 </div>
             </li>
@@ -48,7 +59,7 @@
 <script setup lang="ts">
 import { useForm, useLoading } from '@aerogel/core';
 import { type ModelWithUrl } from 'soukai-bis';
-import { watchEffect } from 'vue';
+import { computed, watchEffect } from 'vue';
 import { z } from 'zod';
 
 import type Series from '@/models/Series';
@@ -59,22 +70,23 @@ const { loading: creating, run: runCreating } = useLoading({ delay: 200 });
 const form = useForm({
     number: z.string(),
     language: z.string().default('en'),
+    drift: z.coerce.number().int().default(0),
 });
+
+const existingChapter = computed(() => series.chapters?.find((chapter) => chapter.number === form.number));
 
 async function createChapter() {
     await series.loadRelationIfUnloaded('chapters');
 
-    const existingChapter = series.chapters?.find((chapter) => chapter.number === form.number);
-
-    if (existingChapter) {
-        await existingChapter.loadRelationIfUnloaded('translations');
+    if (existingChapter.value) {
+        await existingChapter.value.loadRelationIfUnloaded('translations');
 
         const alreadyExists =
-            existingChapter.language === form.language ||
-            existingChapter.translations?.some((translation) => translation.language === form.language);
+            existingChapter.value.language === form.language ||
+            existingChapter.value.translations?.some((translation) => translation.language === form.language);
 
         if (!alreadyExists) {
-            await existingChapter.createTranslation(form.language);
+            await existingChapter.value.createTranslation(form.language, form.drift);
         }
     } else {
         await series.relatedChapters.create({ number: form.number, language: form.language });

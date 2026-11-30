@@ -12,6 +12,8 @@
             :series-route="seriesRoute"
             :languages="languages"
             :active-language="activeLanguage"
+            :drift="drift"
+            :can-edit-drift="canEditDrift"
             :uploading="uploading"
             :visible="effectiveControlsVisible"
             :settings="settings"
@@ -23,6 +25,7 @@
             @upload="$emit('upload', $event)"
             @update:settings="updateSettings"
             @update:settings-open="settingsOpen = $event"
+            @update:drift="$emit('update:drift', $event)"
             @toggle-fullscreen="toggleFullscreen"
         />
 
@@ -63,7 +66,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 
 import ReaderCanvas from './ReaderCanvas.vue';
@@ -88,6 +91,8 @@ const props = withDefaults(
         pages?: string[];
         languages?: ReaderLanguageOption[];
         activeLanguage?: string;
+        drift?: number;
+        canEditDrift?: boolean;
         uploading?: boolean;
         previousChapter?: ReaderChapterLink | null;
         nextChapter?: ReaderChapterLink | null;
@@ -99,6 +104,8 @@ const props = withDefaults(
         pages: undefined,
         languages: () => [],
         activeLanguage: '',
+        drift: 0,
+        canEditDrift: false,
         uploading: false,
         previousChapter: null,
         nextChapter: null,
@@ -111,6 +118,7 @@ defineEmits<{
     back: [];
     switchLanguage: [language: string];
     upload: [files: File[]];
+    'update:drift': [drift: number];
 }>();
 
 function loadStoredSettings(): ReaderSettings {
@@ -353,11 +361,44 @@ function handleKeyDown(event: KeyboardEvent) {
     }
 }
 
+const pendingLanguagePage = ref<number | null>(null);
+
+function getLanguageDrift(code: string): number {
+    return props.languages.find((language) => language.code === code)?.drift ?? 0;
+}
+
 watch(
-    () => props.pages,
-    (nextPages) => {
-        if (!nextPages?.length) {
+    [() => props.chapterNumber, () => props.activeLanguage, () => props.pages],
+    ([nextChapter, nextLanguage, nextPages], [prevChapter, prevLanguage]) => {
+        if (nextChapter !== prevChapter) {
+            pendingLanguagePage.value = null;
             currentPage.value = 0;
+
+            return;
+        }
+
+        if (prevLanguage && nextLanguage !== prevLanguage) {
+            const prevDrift = getLanguageDrift(prevLanguage);
+            const nextDrift = getLanguageDrift(nextLanguage);
+            const basePage = pendingLanguagePage.value ?? currentPage.value;
+
+            pendingLanguagePage.value = Math.max(0, basePage + (nextDrift - prevDrift));
+        }
+
+        if (!nextPages?.length) {
+            if (pendingLanguagePage.value === null) {
+                currentPage.value = 0;
+            }
+
+            return;
+        }
+
+        if (pendingLanguagePage.value !== null) {
+            const target = clampPage(pendingLanguagePage.value);
+
+            pendingLanguagePage.value = null;
+            currentPage.value = target;
+            nextTick(() => canvasRef.value?.scrollToPage(target));
 
             return;
         }
@@ -365,13 +406,6 @@ watch(
         if (currentPage.value >= nextPages.length) {
             currentPage.value = 0;
         }
-    },
-);
-
-watch(
-    () => props.chapterNumber,
-    () => {
-        currentPage.value = 0;
     },
 );
 

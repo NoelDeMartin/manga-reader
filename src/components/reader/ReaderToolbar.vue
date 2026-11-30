@@ -140,8 +140,11 @@
                         <ReaderSettingsMenu
                             v-if="settingsOpen"
                             :settings="settings"
+                            :drift="drift"
+                            :can-edit-drift="canEditDrift"
                             class="absolute top-11 right-0 z-40"
                             @update:settings="$emit('update:settings', $event)"
+                            @update:drift="$emit('update:drift', $event)"
                             @close="$emit('update:settingsOpen', false)"
                         />
                     </Transition>
@@ -177,6 +180,8 @@ const props = withDefaults(
         seriesRoute?: RouteLocationRaw | null;
         languages?: ReaderLanguageOption[];
         activeLanguage?: string;
+        drift?: number;
+        canEditDrift?: boolean;
         uploading?: boolean;
         visible?: boolean;
         settings: ReaderSettings;
@@ -188,6 +193,8 @@ const props = withDefaults(
         seriesRoute: null,
         languages: () => [],
         activeLanguage: '',
+        drift: 0,
+        canEditDrift: false,
         uploading: false,
         visible: true,
         settingsOpen: false,
@@ -202,6 +209,7 @@ const emit = defineEmits<{
     upload: [files: File[]];
     'update:settings': [settings: ReaderSettings];
     'update:settingsOpen': [open: boolean];
+    'update:drift': [drift: number];
     toggleFullscreen: [];
 }>();
 
