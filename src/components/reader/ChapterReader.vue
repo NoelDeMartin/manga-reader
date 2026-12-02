@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import { useKeyboardShortcut } from '@aerogel/core';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 
@@ -114,7 +115,7 @@ const props = withDefaults(
     },
 );
 
-defineEmits<{
+const emit = defineEmits<{
     back: [];
     switchLanguage: [language: string];
     upload: [files: File[]];
@@ -134,11 +135,15 @@ function loadStoredSettings(): ReaderSettings {
         }
 
         const parsed = JSON.parse(raw) as Partial<ReaderSettings>;
-
-        return {
+        const merged = {
             ...DEFAULT_SETTINGS,
             ...parsed,
             ...props.initialSettings,
+        };
+
+        return {
+            ...merged,
+            mode: merged.mode === 'double' ? 'double' : 'single',
         };
     } catch {
         return { ...DEFAULT_SETTINGS, ...props.initialSettings };
@@ -263,101 +268,36 @@ function handleResize() {
     isWideViewport.value = window.innerWidth >= 768;
 }
 
-function handleKeyDown(event: KeyboardEvent) {
-    const target = event.target as HTMLElement | null;
+useKeyboardShortcut('ArrowLeft', () => (settings.value.direction === 'rtl' ? goNext() : goPrevious()));
+useKeyboardShortcut('ArrowRight', () => (settings.value.direction === 'rtl' ? goPrevious() : goNext()));
+useKeyboardShortcut(' ', goNext);
+useKeyboardShortcut('Shift+ ', goPrevious);
+useKeyboardShortcut('PageDown', goNext);
+useKeyboardShortcut('PageUp', goPrevious);
 
-    if (
-        target &&
-        (target.tagName === 'INPUT' ||
-            target.tagName === 'SELECT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.isContentEditable)
-    ) {
+useKeyboardShortcut('Home', () => goToPage(0));
+useKeyboardShortcut('End', () => goToPage((props.pages?.length ?? 1) - 1));
+useKeyboardShortcut('h', toggleControls);
+useKeyboardShortcut('f', toggleFullscreen);
+useKeyboardShortcut('l', cycleLanguage);
+useKeyboardShortcut('Escape', () => {
+    if (settingsOpen.value) {
+        settingsOpen.value = false;
+    } else if (!controlsVisible.value) {
+        controlsVisible.value = true;
+    }
+});
+
+function cycleLanguage() {
+    if (props.languages.length <= 1) {
         return;
     }
 
-    const isRtl = settings.value.direction === 'rtl';
+    const currentIndex = props.languages.findIndex((language) => language.code === props.activeLanguage);
+    const nextLanguage = props.languages[(currentIndex + 1) % props.languages.length];
 
-    switch (event.key) {
-        case 'ArrowLeft':
-            if (settings.value.mode !== 'vertical') {
-                event.preventDefault();
-
-                if (isRtl) {
-                    goNext();
-                } else {
-                    goPrevious();
-                }
-            }
-            break;
-
-        case 'ArrowRight':
-            if (settings.value.mode !== 'vertical') {
-                event.preventDefault();
-
-                if (isRtl) {
-                    goPrevious();
-                } else {
-                    goNext();
-                }
-            }
-            break;
-
-        case ' ':
-            if (settings.value.mode !== 'vertical') {
-                event.preventDefault();
-
-                if (event.shiftKey) {
-                    goPrevious();
-                } else {
-                    goNext();
-                }
-            }
-            break;
-
-        case 'PageDown':
-            if (settings.value.mode !== 'vertical') {
-                event.preventDefault();
-                goNext();
-            }
-            break;
-
-        case 'PageUp':
-            if (settings.value.mode !== 'vertical') {
-                event.preventDefault();
-                goPrevious();
-            }
-            break;
-
-        case 'Home':
-            event.preventDefault();
-            goToPage(0);
-            break;
-
-        case 'End':
-            event.preventDefault();
-            goToPage((props.pages?.length ?? 1) - 1);
-            break;
-
-        case 'h':
-        case 'H':
-            event.preventDefault();
-            toggleControls();
-            break;
-
-        case 'f':
-        case 'F':
-            event.preventDefault();
-            toggleFullscreen();
-            break;
-
-        case 'Escape':
-            if (settingsOpen.value) {
-                settingsOpen.value = false;
-            } else if (!controlsVisible.value) {
-                controlsVisible.value = true;
-            }
-            break;
+    if (nextLanguage) {
+        emit('switchLanguage', nextLanguage.code);
     }
 }
 
@@ -410,13 +350,11 @@ watch(
 );
 
 onMounted(() => {
-    window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('resize', handleResize);
     document.addEventListener('fullscreenchange', handleFullscreenChange);
 });
 
 onBeforeUnmount(() => {
-    window.removeEventListener('keydown', handleKeyDown);
     window.removeEventListener('resize', handleResize);
     document.removeEventListener('fullscreenchange', handleFullscreenChange);
 });

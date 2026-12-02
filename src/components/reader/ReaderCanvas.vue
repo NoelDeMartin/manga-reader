@@ -80,70 +80,6 @@
             </div>
         </div>
 
-        <!-- Vertical strip mode -->
-        <div
-            v-else-if="settings.mode === 'vertical'"
-            ref="verticalScrollRef"
-            class="h-full w-full overflow-y-auto pt-14 pb-20"
-            @click="$emit('toggleControls')"
-        >
-            <div class="mx-auto flex w-full max-w-3xl flex-col items-center gap-1 px-0 sm:px-4">
-                <div
-                    v-for="(pageUrl, index) in pages"
-                    :key="`${index}-${pageUrl}`"
-                    :ref="(el) => setVerticalPageRef(el as HTMLElement | null, index)"
-                    :data-page-index="index"
-                    class="w-full"
-                >
-                    <SolidImage
-                        :src="pageUrl"
-                        :alt="$t('reader.pageAlt', { page: index + 1, total: pages.length })"
-                        class="block h-auto w-full"
-                        loading="lazy"
-                    />
-                </div>
-
-                <div
-                    :class="[
-                        'my-10 flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border p-6 text-center',
-                        settings.theme === 'dark'
-                            ? 'border-white/10 bg-neutral-900/70 text-neutral-100'
-                            : 'border-neutral-200 bg-white text-neutral-900 shadow-sm',
-                    ]"
-                    @click.stop
-                >
-                    <p class="text-sm font-medium">{{ $t('reader.endOfChapter', { number: chapterNumber }) }}</p>
-                    <div class="flex flex-wrap items-center justify-center gap-2">
-                        <RouterLink
-                            v-if="nextChapter"
-                            :to="nextChapter.to"
-                            :class="[
-                                'inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
-                                settings.theme === 'dark'
-                                    ? 'bg-white text-neutral-950 hover:bg-neutral-200'
-                                    : 'bg-neutral-900 text-white hover:bg-neutral-800',
-                            ]"
-                        >
-                            <span>{{ $t('reader.nextChapter') }} ({{ nextChapter.number }})</span>
-                            <i-lucide-arrow-right class="size-4" />
-                        </RouterLink>
-                        <RouterLink
-                            v-if="seriesRoute"
-                            :to="seriesRoute"
-                            :class="[
-                                'inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-medium transition-colors',
-                                settings.theme === 'dark'
-                                    ? 'border-white/15 text-neutral-200 hover:bg-white/10'
-                                    : 'border-neutral-300 text-neutral-700 hover:bg-neutral-100',
-                            ]"
-                        >
-                            <span>{{ $t('reader.backToSeriesAction') }}</span>
-                        </RouterLink>
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <!-- Paged modes (Single & Double) -->
         <div
             v-else
@@ -215,7 +151,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 
 import { type NavigationAction, useReaderDrag } from './composables/useReaderDrag';
@@ -256,16 +192,11 @@ const emit = defineEmits<{
 const PRELOAD_SPREADS_RADIUS = 3;
 
 const canvasRef = ref<HTMLElement | null>(null);
-const verticalScrollRef = ref<HTMLElement | null>(null);
 const pagedContainerRef = ref<HTMLElement | null>(null);
 const spreadFrameRef = ref<HTMLElement | null>(null);
 const isDragging = ref(false);
 
 let dragCounter = 0;
-
-const verticalPageElements = new Map<number, HTMLElement>();
-let intersectionObserver: IntersectionObserver | null = null;
-let suppressObserverUntil = 0;
 
 interface SpreadItem {
     index: number;
@@ -455,76 +386,7 @@ function getSpreadImageClass(count: number) {
     return ['h-auto select-none', isDouble ? 'w-1/2' : 'w-full'];
 }
 
-function setVerticalPageRef(el: HTMLElement | null, index: number) {
-    const existing = verticalPageElements.get(index);
-
-    if (existing && intersectionObserver) {
-        intersectionObserver.unobserve(existing);
-    }
-
-    if (el) {
-        verticalPageElements.set(index, el);
-        intersectionObserver?.observe(el);
-    } else {
-        verticalPageElements.delete(index);
-    }
-}
-
-function setupIntersectionObserver() {
-    intersectionObserver?.disconnect();
-    intersectionObserver = null;
-
-    if (props.settings.mode !== 'vertical' || !verticalScrollRef.value) {
-        return;
-    }
-
-    intersectionObserver = new IntersectionObserver(
-        (entries) => {
-            if (Date.now() < suppressObserverUntil) {
-                return;
-            }
-
-            let bestIndex: number | null = null;
-            let bestRatio = 0;
-
-            for (const entry of entries) {
-                if (entry.isIntersecting && entry.intersectionRatio > bestRatio) {
-                    const idx = Number((entry.target as HTMLElement).dataset.pageIndex);
-
-                    if (!Number.isNaN(idx)) {
-                        bestRatio = entry.intersectionRatio;
-                        bestIndex = idx;
-                    }
-                }
-            }
-
-            if (bestIndex !== null && bestIndex !== props.currentPage) {
-                emit('update:currentPage', bestIndex);
-            }
-        },
-        {
-            root: verticalScrollRef.value,
-            threshold: [0.25, 0.5, 0.75],
-        },
-    );
-
-    for (const el of verticalPageElements.values()) {
-        intersectionObserver.observe(el);
-    }
-}
-
-function scrollToPage(pageIndex: number) {
-    if (props.settings.mode === 'vertical') {
-        const el = verticalPageElements.get(pageIndex);
-
-        if (el) {
-            suppressObserverUntil = Date.now() + 600;
-            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-
-        return;
-    }
-
+function scrollToPage(_pageIndex: number) {
     if (pagedContainerRef.value) {
         pagedContainerRef.value.scrollTop = 0;
     }
@@ -570,12 +432,6 @@ function onDrop(event: DragEvent) {
 }
 
 function resetScroll() {
-    suppressObserverUntil = Date.now() + 300;
-
-    if (verticalScrollRef.value) {
-        verticalScrollRef.value.scrollTop = 0;
-    }
-
     if (pagedContainerRef.value) {
         pagedContainerRef.value.scrollTop = 0;
     }
@@ -583,16 +439,8 @@ function resetScroll() {
 
 watch(
     () => [props.settings.mode, props.pages?.length] as const,
-    ([mode], [previousMode]) => {
+    () => {
         resetDrag(false);
-
-        nextTick(() => {
-            setupIntersectionObserver();
-
-            if (mode === 'vertical' && previousMode !== 'vertical' && props.currentPage > 0) {
-                scrollToPage(props.currentPage);
-            }
-        });
     },
 );
 
@@ -617,14 +465,6 @@ watch(
         nextTick(resetScroll);
     },
 );
-
-onMounted(() => {
-    setupIntersectionObserver();
-});
-
-onBeforeUnmount(() => {
-    intersectionObserver?.disconnect();
-});
 
 defineExpose({ scrollToPage, resetScroll });
 </script>

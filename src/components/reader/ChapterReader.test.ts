@@ -1,5 +1,6 @@
+import { Keyboard } from '@aerogel/core';
 import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
 import { type Component, nextTick } from 'vue';
 import { createI18n } from 'vue-i18n';
 
@@ -19,6 +20,8 @@ describe('ChapterReader language drift', () => {
         { code: 'ca', label: 'Catalan', drift: -1 },
     ];
 
+    beforeAll(() => Keyboard.launch());
+
     beforeEach(() => {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
@@ -34,7 +37,7 @@ describe('ChapterReader language drift', () => {
             fallbackWarn: false,
         });
 
-        return mount(ChapterReader as unknown as Component, {
+        const wrapper = mount(ChapterReader as unknown as Component, {
             global: {
                 plugins: [i18n],
                 stubs: {
@@ -52,6 +55,18 @@ describe('ChapterReader language drift', () => {
                 ...props,
             },
         });
+
+        onTestFinished(() => wrapper.unmount());
+
+        return wrapper;
+    }
+
+    function pressKey(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+
+        document.dispatchEvent(event);
+
+        return event;
     }
 
     it('adjusts the current page using drift when switching languages', async () => {
@@ -166,5 +181,115 @@ describe('ChapterReader language drift', () => {
 
         await wrapper.find('button[aria-label="reader.drift.decrease"]').trigger('click');
         expect(wrapper.emitted('update:drift')).toEqual([[3], [1]]);
+    });
+
+    it('cycles through languages when pressing the "l" key', async () => {
+        const wrapper = mountReader({ activeLanguage: 'en' });
+
+        pressKey('l');
+        expect(wrapper.emitted('switchLanguage')).toEqual([['ja']]);
+
+        await wrapper.setProps({ activeLanguage: 'ja' });
+        pressKey('l');
+        expect(wrapper.emitted('switchLanguage')).toEqual([['ja'], ['ca']]);
+
+        await wrapper.setProps({ activeLanguage: 'ca' });
+        pressKey('l');
+        expect(wrapper.emitted('switchLanguage')).toEqual([['ja'], ['ca'], ['en']]);
+    });
+
+    it('does not switch language on "l" key when fewer than two languages are available', () => {
+        const wrapper = mountReader({ languages: [LANGUAGES[0]], activeLanguage: 'en' });
+
+        pressKey('l');
+        expect(wrapper.emitted('switchLanguage')).toBeUndefined();
+    });
+
+    it('navigates pages with ArrowLeft/ArrowRight in RTL and LTR modes', async () => {
+        const rtlWrapper = mountReader({ initialSettings: { direction: 'rtl' } });
+
+        pressKey('ArrowLeft');
+        await nextTick();
+        expect(rtlWrapper.text()).toContain('2 / 5');
+
+        pressKey('ArrowRight');
+        await nextTick();
+        expect(rtlWrapper.text()).toContain('1 / 5');
+
+        rtlWrapper.unmount();
+
+        const ltrWrapper = mountReader({ initialSettings: { direction: 'ltr' } });
+
+        pressKey('ArrowRight');
+        await nextTick();
+        expect(ltrWrapper.text()).toContain('2 / 5');
+
+        pressKey('ArrowLeft');
+        await nextTick();
+        expect(ltrWrapper.text()).toContain('1 / 5');
+    });
+
+    it('navigates pages with Space, Shift+Space, PageDown, PageUp, Home, and End', async () => {
+        const wrapper = mountReader();
+
+        pressKey(' ');
+        await nextTick();
+        expect(wrapper.text()).toContain('2 / 5');
+
+        pressKey(' ', { shiftKey: true });
+        await nextTick();
+        expect(wrapper.text()).toContain('1 / 5');
+
+        pressKey('PageDown');
+        await nextTick();
+        expect(wrapper.text()).toContain('2 / 5');
+
+        pressKey('PageUp');
+        await nextTick();
+        expect(wrapper.text()).toContain('1 / 5');
+
+        pressKey('End');
+        await nextTick();
+        expect(wrapper.text()).toContain('5 / 5');
+
+        pressKey('Home');
+        await nextTick();
+        expect(wrapper.text()).toContain('1 / 5');
+    });
+
+    it('toggles controls, fullscreen, and handles Escape shortcut', async () => {
+        const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(document, 'fullscreenEnabled', {
+            configurable: true,
+            value: true,
+        });
+        Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+            configurable: true,
+            value: requestFullscreen,
+        });
+
+        const wrapper = mountReader();
+
+        // Open settings, then close with Escape
+        await wrapper.find('[data-reader-settings-trigger]').trigger('click');
+        await nextTick();
+        expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+
+        pressKey('Escape');
+        await nextTick();
+        expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+
+        // Hide controls with 'h', then restore with Escape
+        pressKey('h');
+        await nextTick();
+        expect(wrapper.find('header').classes()).toContain('opacity-0');
+
+        pressKey('Escape');
+        await nextTick();
+        expect(wrapper.find('header').classes()).toContain('opacity-100');
+
+        // Toggle fullscreen with 'f'
+        pressKey('f');
+        expect(requestFullscreen).toHaveBeenCalledTimes(1);
     });
 });

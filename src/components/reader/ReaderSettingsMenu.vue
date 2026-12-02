@@ -34,7 +34,7 @@
                 </legend>
                 <div
                     :class="[
-                        'grid grid-cols-3 gap-1 rounded-lg p-1',
+                        'grid grid-cols-2 gap-1 rounded-lg p-1',
                         theme === 'dark' ? 'bg-white/5' : 'bg-neutral-100',
                     ]"
                 >
@@ -52,7 +52,7 @@
                 </div>
             </fieldset>
 
-            <fieldset v-if="settings.mode !== 'vertical'" class="flex flex-col gap-1.5">
+            <fieldset class="flex flex-col gap-1.5">
                 <legend :class="['text-xs font-medium', theme === 'dark' ? 'text-neutral-400' : 'text-neutral-500']">
                     {{ $t('reader.direction.label') }}
                 </legend>
@@ -76,7 +76,7 @@
                 </div>
             </fieldset>
 
-            <fieldset v-if="settings.mode !== 'vertical'" class="flex flex-col gap-1.5">
+            <fieldset class="flex flex-col gap-1.5">
                 <legend :class="['text-xs font-medium', theme === 'dark' ? 'text-neutral-400' : 'text-neutral-500']">
                     {{ $t('reader.fit.label') }}
                 </legend>
@@ -177,7 +177,6 @@ import IconBookOpen from '~icons/lucide/book-open';
 import IconMaximize2 from '~icons/lucide/maximize-2';
 import IconMoon from '~icons/lucide/moon';
 import IconMoveHorizontal from '~icons/lucide/move-horizontal';
-import IconRows3 from '~icons/lucide/rows-3';
 import IconSquare from '~icons/lucide/square';
 import IconSun from '~icons/lucide/sun';
 
@@ -208,7 +207,6 @@ const theme = computed(() => props.settings.theme);
 const modeOptions = computed<Array<{ value: ReadingMode; label: string; icon: unknown }>>(() => [
     { value: 'single', label: t('reader.mode.single'), icon: IconSquare },
     { value: 'double', label: t('reader.mode.double'), icon: IconBookOpen },
-    { value: 'vertical', label: t('reader.mode.vertical'), icon: IconRows3 },
 ]);
 
 const directionOptions = computed<Array<{ value: ReadingDirection; label: string; icon: unknown }>>(() => [

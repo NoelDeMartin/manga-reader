@@ -1,6 +1,16 @@
 import path from 'node:path';
 
-import { dontSee, expect, input, localFirstLogin, press, see, solidReset, test, waitSync } from '@aerogel/playwright';
+import {
+    dontSee,
+    expect,
+    input,
+    localFirstLogin,
+    press,
+    see,
+    solidUseNewAccount,
+    test,
+    waitSync,
+} from '@aerogel/playwright';
 
 test('Manage series', async ({ page }) => {
     await page.goto('/');
@@ -87,7 +97,7 @@ test('Switch chapter languages', async ({ page }) => {
 });
 
 test('Upload chapter pages', async ({ page }) => {
-    await solidReset();
+    await solidUseNewAccount();
     await page.goto('/');
     await localFirstLogin(page);
 
@@ -165,6 +175,4 @@ test('Upload chapter pages', async ({ page }) => {
     await page.getByRole('button', { name: 'Reader settings' }).click();
     await expect(page.getByRole('button', { name: 'Left to right' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Vertical' }).click();
-    await expect(page.getByRole('img', { name: 'Page 2 of 2' })).toBeVisible();
 });

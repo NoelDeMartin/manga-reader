@@ -40,7 +40,6 @@ reader:
         label: Reading mode
         single: Single
         double: Double
-        vertical: Vertical
     direction:
         label: Reading direction
         rtl: Right to left

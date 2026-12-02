@@ -34,13 +34,6 @@ export const DoublePageSpread: Story = {
     },
 };
 
-export const VerticalStrip: Story = {
-    args: {
-        ...Default.args,
-        initialSettings: { mode: 'vertical', direction: 'rtl', fit: 'contain', theme: 'dark' },
-    },
-};
-
 export const LightTheme: Story = {
     args: {
         ...Default.args,

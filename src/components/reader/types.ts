@@ -1,6 +1,6 @@
 import type { RouteLocationRaw } from 'vue-router';
 
-export type ReadingMode = 'single' | 'double' | 'vertical';
+export type ReadingMode = 'single' | 'double';
 export type ReadingDirection = 'rtl' | 'ltr';
 export type PageFit = 'contain' | 'width';
 export type ReaderTheme = 'dark' | 'light';

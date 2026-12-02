@@ -31,14 +31,3 @@ export const LightMode: Story = {
         },
     },
 };
-
-export const VerticalMode: Story = {
-    args: {
-        settings: {
-            mode: 'vertical',
-            direction: 'rtl',
-            fit: 'contain',
-            theme: 'dark',
-        },
-    },
-};

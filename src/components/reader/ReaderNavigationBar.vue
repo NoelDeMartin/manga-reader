@@ -42,7 +42,7 @@
                     :min="1"
                     :max="totalPages"
                     :value="currentPage + 1"
-                    :dir="isRtl && mode !== 'vertical' ? 'rtl' : 'ltr'"
+                    :dir="isRtl ? 'rtl' : 'ltr'"
                     :aria-label="$t('reader.pageSlider')"
                     :aria-valuemin="1"
                     :aria-valuemax="totalPages"
@@ -62,7 +62,6 @@
                     </span>
 
                     <span
-                        v-if="mode !== 'vertical'"
                         :class="[
                             'hidden rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase sm:inline-block',
                             theme === 'dark' ? 'bg-white/10 text-neutral-300' : 'bg-neutral-200 text-neutral-700',
@@ -132,7 +131,7 @@ const emit = defineEmits<{
     goTo: [pageIndex: number];
 }>();
 
-const isRtl = computed(() => props.direction === 'rtl' && props.mode !== 'vertical');
+const isRtl = computed(() => props.direction === 'rtl');
 const canGoPrevious = computed(() => props.currentPage > 0);
 const canGoNext = computed(() => {
     const lastVisiblePage = props.secondaryPage ?? props.currentPage;
