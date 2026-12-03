@@ -292,4 +292,95 @@ describe('ChapterReader language drift', () => {
         pressKey('f');
         expect(requestFullscreen).toHaveBeenCalledTimes(1);
     });
+
+    it('initializes at the given page prop and emits update:page on navigation and drift', async () => {
+        // Arrange
+        const wrapper = mountReader({ page: 2 });
+
+        expect(wrapper.text()).toContain('3 / 5');
+
+        // Act - Navigate
+        await wrapper.find('button[aria-label="reader.nextPage"]').trigger('click');
+
+        // Assert - Navigate
+        expect(wrapper.text()).toContain('4 / 5');
+        expect(wrapper.emitted('update:page')).toEqual([[3]]);
+
+        // Act - Switch language
+        await wrapper.setProps({ activeLanguage: 'ja', pages: JA_PAGES });
+        await nextTick();
+
+        // Assert - Switch language
+        expect(wrapper.text()).toContain('6 / 7');
+        expect(wrapper.emitted('update:page')).toEqual([[3], [5]]);
+    });
+
+    it('preserves initial page prop while pages are loading asynchronously', async () => {
+        // Arrange
+        const wrapper = mountReader({ page: 2, pages: undefined });
+
+        // Act
+        await wrapper.setProps({ pages: EN_PAGES });
+        await nextTick();
+
+        // Assert
+        expect(wrapper.text()).toContain('3 / 5');
+    });
+
+    it('clamps out-of-bounds initial page prop once pages load', async () => {
+        // Arrange
+        const wrapper = mountReader({ page: 99, pages: undefined });
+
+        // Act
+        await wrapper.setProps({ pages: EN_PAGES });
+        await nextTick();
+
+        // Assert
+        expect(wrapper.text()).toContain('5 / 5');
+        expect(wrapper.emitted('update:page')).toEqual([[4]]);
+    });
+
+    it('emits clamped page on mount when initial page prop is out of bounds for loaded pages', () => {
+        // Arrange & Act
+        const wrapper = mountReader({ page: 99, pages: EN_PAGES });
+
+        // Assert
+        expect(wrapper.text()).toContain('5 / 5');
+        expect(wrapper.emitted('update:page')).toEqual([[4]]);
+    });
+
+    it('syncs current page when page prop changes externally', async () => {
+        // Arrange
+        const wrapper = mountReader({ page: 0 });
+
+        expect(wrapper.text()).toContain('1 / 5');
+
+        // Act
+        await wrapper.setProps({ page: 3 });
+        await nextTick();
+
+        // Assert
+        expect(wrapper.text()).toContain('4 / 5');
+    });
+
+    it('does not reapply drift when activeLanguage and page change together', async () => {
+        // Arrange - Japanese (drift +2) page 5 (index 4)
+        const wrapper = mountReader({ activeLanguage: 'ja', pages: JA_PAGES, page: 4 });
+
+        expect(wrapper.text()).toContain('5 / 7');
+
+        // Act - browser Back to English (drift 0) page 3 (index 2)
+        await wrapper.setProps({ activeLanguage: 'en', pages: EN_PAGES, page: 2 });
+        await nextTick();
+
+        // Assert
+        expect(wrapper.text()).toContain('3 / 5');
+
+        // Act - browser Forward back to Japanese (drift +2) page 5 (index 4)
+        await wrapper.setProps({ activeLanguage: 'ja', pages: JA_PAGES, page: 4 });
+        await nextTick();
+
+        // Assert
+        expect(wrapper.text()).toContain('5 / 7');
+    });
 });

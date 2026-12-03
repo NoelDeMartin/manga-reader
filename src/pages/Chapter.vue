@@ -1,17 +1,19 @@
 <template>
     <ChapterReader
         :series-name="series.name"
-        :chapter-number="activeChapter.number"
+        :chapter-number="activeChapter?.number ?? chapter.number"
         :series-route="seriesRoute"
         :pages="pages"
+        :page="currentPage"
         :languages="languageOptions"
-        :active-language="activeChapter.language"
-        :drift="activeChapter.drift"
-        :can-edit-drift="activeChapter !== chapter"
+        :active-language="activeLanguage"
+        :drift="activeChapter?.drift ?? 0"
+        :can-edit-drift="activeChapter !== null && activeChapter !== chapter"
         :uploading="uploading"
         :previous-chapter="previousChapter"
         :next-chapter="nextChapter"
         @switch-language="switchLanguage"
+        @update:page="updatePage"
         @update:drift="updateDrift"
         @upload="uploadPages"
     />
@@ -44,11 +46,23 @@ const languageOptions = computed<ReaderLanguageOption[]>(() =>
     })),
 );
 
-const activeChapter = computed(() => {
-    const language = typeof route.query.language === 'string' ? route.query.language : null;
+const requestedLanguage = computed(() => (typeof route.query.language === 'string' ? route.query.language : null));
 
-    return (language && chapter.translations?.find((translation) => translation.language === language)) || chapter;
+const activeChapter = computed(() => {
+    if (!requestedLanguage.value || requestedLanguage.value === chapter.language) {
+        return chapter;
+    }
+
+    if (chapter.translations === undefined) {
+        return null;
+    }
+
+    return chapter.translations.find((translation) => translation.language === requestedLanguage.value) ?? chapter;
 });
+
+const activeLanguage = computed(() => activeChapter.value?.language ?? requestedLanguage.value ?? chapter.language);
+
+const currentPage = computed(() => parsePageQuery(route.query.page));
 
 const pages = computedModelAttribute(() => activeChapter.value, 'pageUrls');
 
@@ -93,10 +107,37 @@ const nextChapter = computed<ReaderChapterLink | null>(() => {
     };
 });
 
+function parsePageQuery(value: unknown): number {
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+        return 0;
+    }
+
+    const parsed = Number(value);
+
+    return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed - 1 : 0;
+}
+
+async function updatePage(page: number) {
+    const nextPage = page > 0 ? String(page + 1) : undefined;
+    const currentPageQuery = typeof route.query.page === 'string' ? route.query.page : undefined;
+
+    if (nextPage === currentPageQuery) {
+        return;
+    }
+
+    const { page: _, ...query } = route.query;
+
+    await router.replace({
+        name: 'chapter',
+        params: route.params,
+        query: nextPage ? { ...query, page: nextPage } : query,
+    });
+}
+
 async function switchLanguage(language: string) {
     const target = availableLanguages.value.find((c) => c.language === language);
 
-    if (!target || target.language === activeChapter.value.language) {
+    if (!target || target.language === activeLanguage.value) {
         return;
     }
 
@@ -110,7 +151,7 @@ async function switchLanguage(language: string) {
 }
 
 async function updateDrift(drift: number) {
-    await activeChapter.value.update({ drift });
+    await activeChapter.value?.update({ drift });
 }
 
 async function uploadPages(files: File[]) {
@@ -122,6 +163,10 @@ async function uploadPages(files: File[]) {
 }
 
 async function uploadFiles(files: File[]) {
+    if (!activeChapter.value) {
+        return;
+    }
+
     await activeChapter.value.loadRelationIfUnloaded('container');
 
     for (const file of files) {

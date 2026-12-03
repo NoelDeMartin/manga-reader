@@ -90,6 +90,7 @@ const props = withDefaults(
         chapterNumber: string;
         seriesRoute?: RouteLocationRaw | null;
         pages?: string[];
+        page?: number;
         languages?: ReaderLanguageOption[];
         activeLanguage?: string;
         drift?: number;
@@ -103,6 +104,7 @@ const props = withDefaults(
     {
         seriesRoute: null,
         pages: undefined,
+        page: 0,
         languages: () => [],
         activeLanguage: '',
         drift: 0,
@@ -119,6 +121,7 @@ const emit = defineEmits<{
     back: [];
     switchLanguage: [language: string];
     upload: [files: File[]];
+    'update:page': [page: number];
     'update:drift': [drift: number];
 }>();
 
@@ -153,7 +156,7 @@ function loadStoredSettings(): ReaderSettings {
 const rootRef = ref<HTMLElement | null>(null);
 const canvasRef = ref<InstanceType<typeof ReaderCanvas> | null>(null);
 const settings = ref<ReaderSettings>(loadStoredSettings());
-const currentPage = ref(0);
+const currentPage = ref(resolvePage(props.page));
 const controlsVisible = ref(true);
 const settingsOpen = ref(false);
 const isFullscreen = ref(false);
@@ -203,6 +206,10 @@ function clampPage(index: number): number {
     }
 
     return Math.max(0, Math.min(index, total - 1));
+}
+
+function resolvePage(index: number): number {
+    return props.pages === undefined ? Math.max(0, index) : clampPage(index);
 }
 
 function goToPage(index: number) {
@@ -307,26 +314,51 @@ function getLanguageDrift(code: string): number {
     return props.languages.find((language) => language.code === code)?.drift ?? 0;
 }
 
+watch(currentPage, (page) => {
+    emit('update:page', page);
+});
+
+function syncPage(index: number) {
+    const target = resolvePage(index);
+
+    if (target !== currentPage.value) {
+        currentPage.value = target;
+        nextTick(() => canvasRef.value?.scrollToPage(target));
+    }
+}
+
 watch(
-    [() => props.chapterNumber, () => props.activeLanguage, () => props.pages],
-    ([nextChapter, nextLanguage, nextPages], [prevChapter, prevLanguage]) => {
+    [() => props.chapterNumber, () => props.activeLanguage, () => props.pages, () => props.page],
+    ([nextChapter, nextLanguage, nextPages, nextPage], [prevChapter, prevLanguage, , prevPage]) => {
         if (nextChapter !== prevChapter) {
             pendingLanguagePage.value = null;
-            currentPage.value = 0;
+            currentPage.value = resolvePage(nextPage);
 
             return;
         }
 
-        if (prevLanguage && nextLanguage !== prevLanguage) {
+        const pageChanged = nextPage !== prevPage;
+        const languageChanged = Boolean(prevLanguage && nextLanguage !== prevLanguage);
+
+        if (pageChanged && languageChanged) {
+            pendingLanguagePage.value = null;
+            syncPage(nextPage);
+
+            return;
+        }
+
+        if (languageChanged) {
             const prevDrift = getLanguageDrift(prevLanguage);
             const nextDrift = getLanguageDrift(nextLanguage);
             const basePage = pendingLanguagePage.value ?? currentPage.value;
 
             pendingLanguagePage.value = Math.max(0, basePage + (nextDrift - prevDrift));
+        } else if (pageChanged && pendingLanguagePage.value === null) {
+            syncPage(nextPage);
         }
 
         if (!nextPages?.length) {
-            if (pendingLanguagePage.value === null) {
+            if (nextPages !== undefined && pendingLanguagePage.value === null) {
                 currentPage.value = 0;
             }
 
@@ -344,7 +376,7 @@ watch(
         }
 
         if (currentPage.value >= nextPages.length) {
-            currentPage.value = 0;
+            currentPage.value = clampPage(currentPage.value);
         }
     },
 );
@@ -352,6 +384,10 @@ watch(
 onMounted(() => {
     window.addEventListener('resize', handleResize);
     document.addEventListener('fullscreenchange', handleFullscreenChange);
+
+    if (props.pages !== undefined && currentPage.value !== props.page) {
+        emit('update:page', currentPage.value);
+    }
 });
 
 onBeforeUnmount(() => {

@@ -91,6 +91,10 @@ test('Switch chapter languages', async ({ page }) => {
     await expect(page).toHaveURL(/language=ja/);
     await dontSee(page, 'Required value is missing');
 
+    await page.reload();
+    await expect(page).toHaveURL(/language=ja/);
+    await expect(page.getByRole('combobox', { name: 'Language' })).toHaveValue('ja');
+
     await page.getByRole('combobox', { name: 'Language' }).selectOption('en');
     await expect(page).not.toHaveURL(/language=ja/);
     await dontSee(page, 'Required value is missing');
@@ -131,10 +135,12 @@ test('Upload chapter pages', async ({ page }) => {
     await page.getByRole('button', { name: 'Next page' }).click();
     await expect(page.getByRole('img', { name: 'Page 2 of 2' })).toBeVisible();
     await see(page, '2 / 2');
+    await expect(page).toHaveURL(/page=2/);
 
     await page.getByRole('button', { name: 'Previous page' }).click();
     await expect(page.getByRole('img', { name: 'Page 1 of 2' })).toBeVisible();
     await see(page, '1 / 2');
+    await expect(page).not.toHaveURL(/page=/);
 
     // Page navigation (dragging in RTL: drag right -> next, drag left -> previous)
     const canvasBox = await page.locator('main').boundingBox();
@@ -156,7 +162,11 @@ test('Upload chapter pages', async ({ page }) => {
     await expect(page.getByRole('img', { name: 'Page 1 of 2' })).toBeVisible();
     await see(page, '1 / 2');
 
-    // Reader settings & persistence
+    // Reader settings & page persistence on reload
+    await page.getByRole('button', { name: 'Next page' }).click();
+    await expect(page.getByRole('img', { name: 'Page 2 of 2' })).toBeVisible();
+    await expect(page).toHaveURL(/page=2/);
+
     await page.getByRole('button', { name: 'Reader settings' }).click();
     await page.getByRole('button', { name: 'Left to right' }).click();
     await page.getByRole('button', { name: 'Light' }).click();
@@ -168,9 +178,10 @@ test('Upload chapter pages', async ({ page }) => {
     await see(page, 'One Piece');
     await see(page, 'Chapter 001');
     await dontSee(page, 'No pages found for this chapter.');
-    await see(page, '1 / 2');
+    await expect(page).toHaveURL(/page=2/);
+    await see(page, '2 / 2');
     await see(page, 'LTR');
-    await expect(page.getByRole('img', { name: 'Page 1 of 2' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Page 2 of 2' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Reader settings' }).click();
     await expect(page.getByRole('button', { name: 'Left to right' })).toHaveAttribute('aria-pressed', 'true');
