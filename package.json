@@ -1,5 +1,6 @@
 {
     "private": true,
+    "repository": "github:noeldemartin/manga-reader",
     "type": "module",
     "scripts": {
         "build": "vp build",
